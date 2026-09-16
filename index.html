@@ -1,253 +1,656 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kristallgitter-Lücken 3D Galerie</title>
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #1e1e24;
-            color: #ffffff;
-            display: flex;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Kristallgitter-Lücken · 3D-Galerie</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #11141c;
+      --panel: #191e29;
+      --border: #30394b;
+      --text: #f2f5fc;
+      --muted: #acb7cd;
+      --accent: #a9c6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--text);
+      font: 15px/1.5 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, summary:focus-visible, a:focus-visible, select:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); }
+    .app { display: grid; grid-template-columns: 292px minmax(0, 1fr); min-height: 100vh; }
+    #sidebar { background: #141821; border-right: 1px solid var(--border); }
+    .brand { padding: 25px 22px 20px; border-bottom: 1px solid var(--border); }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: .73rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+    .brand p:last-child { margin: 8px 0 0; color: var(--muted); font-size: .85rem; }
+    .navigation-content { padding: 18px 14px; }
+    .gitter-section { margin-bottom: 20px; }
+    .gitter-header { display: flex; gap: 9px; align-items: center; margin: 0 8px 8px; font-size: .81rem; font-weight: 500; color: var(--muted); }
+    .gitter-header strong { color: var(--accent); font-size: .78rem; text-transform: uppercase; }
+    .model-list { list-style: none; padding: 0; margin: 0; }
+    .model-item {
+      width: 100%; display: flex; align-items: center; gap: 9px; text-align: left;
+      min-height: 43px; margin-top: 3px; padding: 9px 12px;
+      border: 1px solid transparent; border-radius: 7px; background: transparent; color: #dbe3f4;
+    }
+    .model-item:hover { background: #252e3e; }
+    .model-item.active { background: #233d68; border-color: #527ebc; color: #fff; }
+    .model-item.sub-item { padding-left: 28px; font-size: .84rem; color: var(--muted); }
+    .model-item.sub-item::before { content: '↳'; color: #91a2bd; }
+    .model-item.sub-item.active { color: #fff; }
+    .mobile-picker { display: none; }
+    #viewer-container { min-width: 0; padding: 24px; }
+    .viewer-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+    #model-title { margin: 0; font-size: clamp(1.15rem, 2vw, 1.6rem); line-height: 1.3; }
+    #model-subtitle { margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+    .rotation-control { flex-shrink: 0; text-align: right; }
+    #rotation-button {
+      display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+      min-height: 44px; padding: 10px 15px; border: 1px solid #638cc7;
+      border-radius: 8px; background: #244675; color: #fff; font-weight: 600;
+    }
+    #rotation-button:hover { background: #31598c; }
+    #rotation-button[aria-pressed="false"] { background: #252e3e; border-color: #65738c; }
+    #rotation-icon { width: 16px; height: 16px; fill: currentColor; }
+    #rotation-status { display: block; margin-top: 5px; font-size: .75rem; color: var(--muted); }
+    .stage {
+      position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 12px;
+      background: radial-gradient(ellipse at 50% 42%, #303b50, #171d29 75%);
+    }
+    model-viewer { display: block; width: 100%; height: clamp(320px, 48vh, 680px); --progress-bar-color: #a9c6ff; }
+    .viewer-help { margin: 0; padding: 9px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: .77rem; text-align: center; background: #171d29; }
+    .load-status {
+      position: absolute; inset: 16px 16px auto; width: fit-content; max-width: calc(100% - 32px);
+      border: 1px solid var(--border); border-radius: 8px; background: #161d2a;
+      padding: 10px 14px; font-size: .84rem; overflow-wrap: anywhere; pointer-events: none;
+    }
+    .load-status.error { background: #35232b; border-color: #966577; color: #ffdee8; }
+    .info-panel { margin-top: 22px; }
+    .info-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .info-heading h3 { font-size: .95rem; margin: 0; }
+    #cell-label { color: var(--muted); font-size: .78rem; }
+    .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+    .fact { margin: 0; padding: 15px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; }
+    .fact dt { color: var(--muted); font-size: .76rem; }
+    .fact dd { margin: 0; }
+    .fact-value { display: block; margin: 4px 0 3px; color: #d9e6ff; font-size: 1.65rem; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    .fact-detail { display: block; color: var(--muted); font-size: .75rem; }
+    .explanation { margin: 12px 0 0; color: #c6d0e3; font-size: .82rem; }
+    .cell-note { border-left: 2px solid #7295ca; padding-left: 11px; }
+    details { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: .82rem; color: var(--muted); }
+    summary { width: fit-content; cursor: pointer; color: var(--accent); padding: 3px 0; }
+    .details-content { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-top: 12px; }
+    .details-content p { margin: 0; }
+    .details-content strong { color: var(--text); font-weight: 600; }
+    .sources { margin: 14px 0 0; }
+    noscript { display: block; margin: 16px; padding: 16px; border: 1px solid #966577; }
 
-        /* Seitliche Navigationsleiste mit den Modellen */
-        #sidebar {
-            width: 340px;
-            background-color: #141418;
-            border-right: 1px solid #2a2a32;
-            display: flex;
-            flex-direction: column;
-            height: 100%;
-            flex-shrink: 0;
-        }
+    @media (min-width: 769px) {
+      #sidebar { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+      .navigation-content { overflow-y: auto; }
+    }
 
-        #sidebar h2 {
-            padding: 20px;
-            margin: 0;
-            font-size: 1.2rem;
-            border-bottom: 1px solid #2a2a32;
-            background-color: #0f0f12;
-            text-align: center;
-            letter-spacing: 0.5px;
-        }
+    @media (min-width: 769px) and (max-width: 1120px) {
+      .app { grid-template-columns: 254px minmax(0, 1fr); }
+      #viewer-container { padding: 20px; }
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .viewer-header { flex-wrap: wrap; gap: 12px; }
+    }
 
-        /* Container für die Gitter-Kategorien */
-        .navigation-content {
-            overflow-y: auto;
-            flex-grow: 1;
-            padding: 15px;
-        }
-
-        /* Kategorie-Boxen (hdp, kfz, krz) */
-        .gitter-section {
-            background-color: #1e1e24;
-            border-radius: 8px;
-            margin-bottom: 15px;
-            border: 1px solid #2a2a32;
-            overflow: hidden;
-        }
-
-        .gitter-header {
-            background-color: #2a2a36;
-            padding: 12px 15px;
-            font-weight: bold;
-            font-size: 1rem;
-            border-bottom: 1px solid #141418;
-            color: #3b82f6;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .model-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        /* Einzelne Menüpunkte */
-        .model-item {
-            padding: 12px 15px;
-            cursor: pointer;
-            border-bottom: 1px solid #141418;
-            transition: background 0.2s, color 0.2s;
-            font-size: 0.9rem;
-            display: flex;
-            align-items: center;
-            color: #d1d5db;
-        }
-
-        .model-item:last-child {
-            border-bottom: none;
-        }
-
-        /* Eingerückte Varianten (Erweitert / Offen) */
-        .model-item.sub-item {
-            padding-left: 30px;
-            font-size: 0.85rem;
-            color: #9ca3af;
-            position: relative;
-        }
-
-        /* Kleiner visueller Zweig-Effekt für Unterpunkte */
-        .model-item.sub-item::before {
-            content: "↳";
-            position: absolute;
-            left: 15px;
-            color: #4b5563;
-        }
-
-        .model-item:hover {
-            background-color: #2a2a32;
-            color: #ffffff;
-        }
-
-        .model-item.active {
-            background-color: #2563eb;
-            color: #ffffff;
-            font-weight: bold;
-        }
-
-        /* Bereich für den 3D Viewer */
-        #viewer-container {
-            flex-grow: 1;
-            height: 100%;
-            position: relative;
-            background: radial-gradient(circle, #2a2b36 0%, #111218 100%);
-        }
-
-        model-viewer {
-            width: 100%;
-            height: 100%;
-        }
-
-        /* Overlay für den Modell-Titel im Viewer */
-        #model-title-overlay {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            background: rgba(0, 0, 0, 0.8);
-            padding: 12px 24px;
-            border-radius: 8px;
-            pointer-events: none;
-            font-size: 1.2rem;
-            font-weight: 600;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-        }
-
-        /* Anpassungen für Mobilgeräte */
-        @media (max-width: 768px) {
-            body {
-                flex-direction: column-reverse;
-            }
-            #sidebar {
-                width: 100%;
-                height: 45%;
-            }
-            #viewer-container {
-                height: 55%;
-            }
-        }
-    </style>
-    <!-- Google 3D-Viewer Skript -->
-    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+    @media (max-width: 768px) {
+      .app { display: block; }
+      #sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
+      .brand { padding: 16px; border: 0; }
+      .brand p:last-child, .navigation-content { display: none; }
+      .mobile-picker { display: block; padding: 0 16px 16px; }
+      .mobile-picker label { display: block; margin-bottom: 6px; color: var(--muted); font-size: .8rem; }
+      #model-select { width: 100%; min-height: 44px; padding: 10px; background: var(--panel); color: var(--text); border: 1px solid #566680; border-radius: 7px; }
+      #viewer-container { padding: 18px 14px; }
+      .viewer-header { align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+      .rotation-control { text-align: left; }
+      #rotation-status { display: inline; margin-left: 8px; }
+      model-viewer { height: 42vh; min-height: 280px; }
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fact { padding: 12px; }
+      .fact-value { font-size: 1.5rem; }
+      .info-heading { flex-wrap: wrap; gap: 3px; }
+      .details-content { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
+  <div class="app">
+    <aside id="sidebar" aria-label="Modellauswahl">
+      <div class="brand">
+        <p class="eyebrow">3D-Galerie</p>
+        <h1>Kristallgitter-Lücken</h1>
+        <p>Elementarzellen räumlich erkunden</p>
+      </div>
 
-    <!-- Linke Menüleiste mit strukturierter Aufteilung -->
-    <div id="sidebar">
-        <h2>Kristallgitter-Lücken</h2>
-        
-        <div class="navigation-content">
-            
-            <!-- SEKTION 1: HDP -->
-            <div class="gitter-section">
-                <div class="gitter-header">Hexagonal (hdp)</div>
-                <ul class="model-list">
-                    <li class="model-item active" data-file="Hdp_OL.glb">Oktaederlücke (OL)</li>
-                    <li class="model-item sub-item" data-file="Hdp_OL_erweitert.glb">erweitert</li>
-                    <li class="model-item" data-file="Hdp_TL.glb">Tetraederlücke (TL)</li>
-                    <li class="model-item sub-item" data-file="Hdp_TL_erweitert.glb">erweitert</li>
-                </ul>
-            </div>
+      <nav class="navigation-content" id="model-navigation" aria-label="Gitter und Lücken"></nav>
 
-            <!-- SEKTION 2: KFZ -->
-            <div class="gitter-section">
-                <div class="gitter-header">Flächenzentriert (kfz)</div>
-                <ul class="model-list">
-                    <li class="model-item" data-file="kfz_OL_ppt.glb">Oktaederlücke (OL)</li>
-                    <li class="model-item sub-item" data-file="kfz_OL_open_ppt.glb">geöffnet</li>
-                    <li class="model-item" data-file="kfz_TL.glb">Tetraederlücke (TL)</li>
-                    <li class="model-item sub-item" data-file="kfz_TL_open.glb">geöffnet</li>
-                </ul>
-            </div>
+      <div class="mobile-picker">
+        <label for="model-select">Gitter und Modell auswählen</label>
+        <select id="model-select"></select>
+      </div>
+    </aside>
 
-            <!-- SEKTION 3: KRZ -->
-            <div class="gitter-section">
-                <div class="gitter-header">Raumzentriert (krz)</div>
-                <ul class="model-list">
-                    <li class="model-item" data-file="krz_OL.glb">Oktaederlücke (OL)</li>
-                    <li class="model-item sub-item" data-file="krz_OL_erweitert.glb">erweitert</li>
-                    <li class="model-item" data-file="krz_TL.glb">Tetraederlücke (TL)</li>
-                    <li class="model-item sub-item" data-file="krz_TL_erweitert.glb">erweitert</li>
-                </ul>
-            </div>
-
+    <main id="viewer-container">
+      <header class="viewer-header">
+        <div>
+          <p class="eyebrow" id="lattice-name">Hexagonal dichteste Packung</p>
+          <h2 id="model-title">hdp · Oktaederlücke (OL)</h2>
+          <p id="model-subtitle">Standardansicht</p>
         </div>
-    </div>
 
-    <!-- Rechter Hauptbereich für den 3D-Viewer -->
-    <div id="viewer-container">
-        <div id="model-title-overlay">hdp - Oktaederlücke (OL)</div>
-        
-        <!-- Startet standardmäßig mit dem ersten Modell -->
-        <model-viewer 
-            id="main-viewer"
-            src="Hdp_OL.glb" 
-            ar 
-            camera-controls 
-            touch-action="pan-y" 
-            auto-rotate 
-            shadow-intensity="1.5" 
-            shadow-softness="1"
-            alt="3D Viewer">
+        <div class="rotation-control">
+          <button
+            id="rotation-button"
+            type="button"
+            aria-label="Automatische Rotation"
+            aria-pressed="true"
+            aria-controls="main-viewer"
+            aria-describedby="rotation-status"
+          >
+            <svg id="rotation-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path id="rotation-icon-path" d="M3 2h4v12H3zm6 0h4v12H9z"/>
+            </svg>
+            <span id="rotation-text">Rotation pausieren</span>
+          </button>
+          <span id="rotation-status" role="status">Automatische Rotation aktiv</span>
+        </div>
+      </header>
+
+      <div class="stage">
+        <!-- GLB-Dateien wie im Original neben dieser HTML-Datei ablegen. -->
+        <model-viewer
+          id="main-viewer"
+          src="Hdp_OL.glb"
+          ar
+          camera-controls
+          touch-action="pan-y"
+          auto-rotate
+          auto-rotate-delay="0"
+          rotation-per-second="12deg"
+          loading="eager"
+          shadow-intensity="1.5"
+          shadow-softness="1"
+          alt="hdp · Oktaederlücke (OL), Standardansicht"
+        >
         </model-viewer>
-    </div>
 
-    <!-- JavaScript für den dynamischen Wechsel -->
-    <script>
-        const viewer = document.getElementById('main-viewer');
-        const titleOverlay = document.getElementById('model-title-overlay');
-        const menuItems = document.querySelectorAll('.model-item');
+        <div id="load-status" class="load-status" role="status">
+          3D-Modell wird geladen …
+        </div>
 
-        menuItems.forEach(item => {
-            item.addEventListener('click', () => {
-                // Aktiven Menüpunkt optisch wechseln
-                menuItems.forEach(i => i.classList.remove('active'));
-                item.classList.add('active');
+        <p class="viewer-help">
+          Ziehen: drehen · Scrollen / zwei Finger: zoomen · Auch bei pausierter Rotation bedienbar
+        </p>
+      </div>
 
-                // Die glb-Datei aus dem "data-file"-Attribut laden
-                const modelFile = item.getAttribute('data-file');
-                viewer.setAttribute('src', modelFile);
+      <section class="info-panel" aria-labelledby="info-title">
+        <div class="info-heading">
+          <h3 id="info-title">Informationen zur Oktaederlücke</h3>
+          <span id="cell-label"></span>
+        </div>
 
-                // Den angezeigten Namen im Overlay zusammensetzen (z.B. "kfz - Oktaederlücke")
-                const sectionHeader = item.closest('.gitter-section').querySelector('.gitter-header').textContent;
-                const shortGitter = sectionHeader.split(' ')[1] || sectionHeader; // Holt das geklammerte (kfz) etc.
-                const cleanGitter = shortGitter.replace(/[\(\)]/g, ''); // Klammern entfernen
-                
-                titleOverlay.textContent = `${cleanGitter} - ${item.textContent.replace('↳ ', '')}`;
-            });
-        });
-    </script>
+        <dl class="facts">
+          <div class="fact">
+            <dt>Radienverhältnis r / R</dt>
+            <dd>
+              <span class="fact-value" id="radius-value"></span>
+              <span class="fact-detail" id="radius-formula"></span>
+            </dd>
+          </div>
 
+          <div class="fact">
+            <dt>Lücken pro Zelle</dt>
+            <dd>
+              <span class="fact-value" id="holes-value"></span>
+              <span class="fact-detail" id="holes-detail"></span>
+            </dd>
+          </div>
+
+          <div class="fact">
+            <dt>Umgebende Gitteratome</dt>
+            <dd>
+              <span class="fact-value" id="coordination-value"></span>
+              <span class="fact-detail" id="coordination-detail"></span>
+            </dd>
+          </div>
+
+          <div class="fact">
+            <dt>Atome pro Zelle</dt>
+            <dd>
+              <span class="fact-value" id="atoms-value"></span>
+              <span class="fact-detail" id="atoms-detail"></span>
+            </dd>
+          </div>
+        </dl>
+
+        <p class="explanation">
+          r = maximaler Radius einer Kugel in der Lücke; R = Radius der Gitteratome.
+          Die Werte gelten für das ideale, unverzerrte Hartkugelmodell.
+        </p>
+
+        <p class="explanation cell-note" id="cell-note"></p>
+        <p class="explanation" id="geometry-note"></p>
+
+        <details>
+          <summary>Geometrie, Zählweise &amp; Quellen</summary>
+
+          <div class="details-content">
+            <p>
+              <strong>So wird gezählt:</strong><br>
+              <span id="count-explanation"></span>
+            </p>
+
+            <p>
+              <strong>Packungsdichte:</strong>
+              <span id="packing-value"></span><br>
+              <strong>Koordinationszahl der Gitteratome:</strong>
+              <span id="lattice-coordination"></span>
+            </p>
+
+            <p>
+              <strong>Gittergeometrie:</strong><br>
+              <span id="lattice-geometry"></span>
+            </p>
+
+            <p>
+              <strong>Darstellungsvarianten:</strong><br>
+              „Erweitert“ und „geöffnet“ ändern die Ansicht.
+              Die Kennzahlen beziehen sich immer auf die hier bezeichnete Zelle,
+              unabhängig von zusätzlich sichtbaren Nachbarzellen.
+            </p>
+          </div>
+
+          <p class="sources">
+            Quellen:
+            <a href="https://www.tf.uni-kiel.de/matwis/amat/def_en/kap_1/illustr/t1_3_3.html" target="_blank" rel="noopener noreferrer">Uni Kiel: Oktaederlücken</a> ·
+            <a href="https://www.tf.uni-kiel.de/matwis/amat/def_en/kap_1/illustr/t1_3_4.html" target="_blank" rel="noopener noreferrer">Uni Kiel: Tetraederlücken</a> ·
+            <a href="https://web.pdx.edu/~pmoeck/phy381/lecture3.pdf" target="_blank" rel="noopener noreferrer">Portland State: Kristallstrukturen</a> ·
+            <a href="https://doi.org/10.1002/adma.202209941" target="_blank" rel="noopener noreferrer">Liu et al.: krz-Lücken</a>
+          </p>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <noscript>
+    Bitte JavaScript aktivieren, um die Modelle auszuwählen und die 3D-Galerie zu verwenden.
+  </noscript>
+
+  <script>
+    'use strict';
+
+    // Zählbasis bei hdp: primitive Translationszelle mit zwei Atomen.
+    // Das große, regelmäßig sechseckige Prisma umfasst drei solche Zellen.
+    const lattices = {
+      hdp: {
+        name: 'Hexagonal dichteste Packung',
+        menuName: 'Hexagonal dichtest',
+        atoms: 2,
+        packing: '74,0 %',
+        coordination: 12,
+        cell: 'Primitive Zelle',
+        geometry: 'Schichtfolge ABAB; im Idealfall c/a = √(8/3) ≈ 1,633.',
+        holes: {
+          OL: {
+            radius: '0,414',
+            formula: '√2 − 1',
+            count: 2,
+            surrounding: 6,
+            shape: 'Reguläres Oktaeder',
+            countText: 'Eine Oktaederlücke pro Gitteratom: 2 pro primitiver Zelle; 6 pro großem Hexagonalprisma.'
+          },
+          TL: {
+            radius: '0,225',
+            formula: '√(3/2) − 1',
+            count: 4,
+            surrounding: 4,
+            shape: 'Reguläres Tetraeder',
+            countText: 'Zwei Tetraederlücken pro Gitteratom: 4 pro primitiver Zelle; 12 pro großem Hexagonalprisma.'
+          }
+        }
+      },
+
+      kfz: {
+        name: 'Kubisch flächenzentriert',
+        menuName: 'Flächenzentriert',
+        atoms: 4,
+        packing: '74,0 %',
+        coordination: 12,
+        cell: 'Konventionelle kubische Zelle',
+        geometry: 'Dichteste Packung mit Schichtfolge ABCABC; a = 2√2 · R.',
+        holes: {
+          OL: {
+            radius: '0,414',
+            formula: '√2 − 1',
+            count: 4,
+            surrounding: 6,
+            shape: 'Reguläres Oktaeder',
+            countText: '1 im Würfelzentrum + 12 an den Kantenmitten × ¼ = 4. Jede Kantenlücke wird von vier Zellen geteilt.'
+          },
+          TL: {
+            radius: '0,225',
+            formula: '√(3/2) − 1',
+            count: 8,
+            surrounding: 4,
+            shape: 'Reguläres Tetraeder',
+            countText: '8 vollständig innenliegende Lücken, jeweils im Zentrum eines der acht Teilwürfel; z. B. bei (¼, ¼, ¼).'
+          }
+        }
+      },
+
+      krz: {
+        name: 'Kubisch raumzentriert',
+        menuName: 'Raumzentriert',
+        atoms: 2,
+        packing: '68,0 %',
+        coordination: 8,
+        cell: 'Konventionelle kubische Zelle',
+        geometry: 'Keine dichteste Kugelpackung; die Atome berühren sich entlang der Raumdiagonalen: a = 4R/√3.',
+        holes: {
+          OL: {
+            radius: '0,155',
+            formula: '2/√3 − 1',
+            count: 6,
+            surrounding: 6,
+            shape: 'Verzerrtes Oktaeder (2 + 4)',
+            countText: '6 Flächenmitten × ½ + 12 Kantenmitten × ¼ = 6.',
+            note: 'Die krz-Oktaederlücke wird von 6 Atomen begrenzt: 2 sind näher, 4 weiter entfernt. Die beiden nächsten Atome bestimmen den maximalen Kugelradius.'
+          },
+          TL: {
+            radius: '0,291',
+            formula: '√(5/3) − 1',
+            count: 12,
+            surrounding: 4,
+            shape: 'Verzerrtes Tetraeder',
+            countText: '4 Positionen auf jeder der 6 Würfelflächen, jeweils mit der Nachbarzelle geteilt: 6 × 4 × ½ = 12; z. B. bei (½, ¼, 0).',
+            note: 'Die 4 umgebenden Atome bilden ein verzerrtes Tetraeder. Bei krz ist die Tetraederlücke größer als die Oktaederlücke.'
+          }
+        }
+      }
+    };
+
+    // Explizite Zuordnung: Auch Unterpunkte behalten Gitter- und Lückentyp.
+    const models = [
+      { lattice: 'hdp', hole: 'OL', file: 'Hdp_OL.glb' },
+      { lattice: 'hdp', hole: 'OL', file: 'Hdp_OL_erweitert.glb', variant: 'erweitert' },
+      { lattice: 'hdp', hole: 'TL', file: 'Hdp_TL.glb' },
+      { lattice: 'hdp', hole: 'TL', file: 'Hdp_TL_erweitert.glb', variant: 'erweitert' },
+      { lattice: 'kfz', hole: 'OL', file: 'kfz_OL_ppt.glb' },
+      { lattice: 'kfz', hole: 'OL', file: 'kfz_OL_open_ppt.glb', variant: 'geöffnet' },
+      { lattice: 'kfz', hole: 'TL', file: 'kfz_TL.glb' },
+      { lattice: 'kfz', hole: 'TL', file: 'kfz_TL_open.glb', variant: 'geöffnet' },
+      { lattice: 'krz', hole: 'OL', file: 'krz_OL.glb' },
+      { lattice: 'krz', hole: 'OL', file: 'krz_OL_erweitert.glb', variant: 'erweitert' },
+      { lattice: 'krz', hole: 'TL', file: 'krz_TL.glb' },
+      { lattice: 'krz', hole: 'TL', file: 'krz_TL_erweitert.glb', variant: 'erweitert' }
+    ];
+
+    const holeNames = {
+      OL: 'Oktaederlücke',
+      TL: 'Tetraederlücke'
+    };
+
+    const viewer = document.getElementById('main-viewer');
+    const navigation = document.getElementById('model-navigation');
+    const modelSelect = document.getElementById('model-select');
+    const rotationButton = document.getElementById('rotation-button');
+    const loadStatus = document.getElementById('load-status');
+    const menuButtons = [];
+
+    const text = (id, value) => {
+      document.getElementById(id).textContent = value;
+    };
+
+    let activeIndex = 0;
+    let viewerAvailable = false;
+    let viewerFailed = false;
+
+    // Respektiert die Systemeinstellung für reduzierte Bewegung.
+    let rotationEnabled = !window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+
+    function modelTitle(model) {
+      return `${model.lattice} · ${holeNames[model.hole]} (${model.hole})`;
+    }
+
+    for (const [key, lattice] of Object.entries(lattices)) {
+      const section = document.createElement('section');
+      section.className = 'gitter-section';
+
+      const heading = document.createElement('h2');
+      heading.className = 'gitter-header';
+
+      const abbreviation = document.createElement('strong');
+      abbreviation.textContent = key;
+      heading.append(abbreviation, document.createTextNode(lattice.menuName));
+
+      const list = document.createElement('ul');
+      list.className = 'model-list';
+
+      const optionGroup = document.createElement('optgroup');
+      optionGroup.label = `${key} · ${lattice.menuName}`;
+
+      models.forEach((model, index) => {
+        if (model.lattice !== key) return;
+
+        const item = document.createElement('li');
+        const button = document.createElement('button');
+
+        button.type = 'button';
+        button.className = `model-item${model.variant ? ' sub-item' : ''}`;
+        button.dataset.file = model.file;
+        button.textContent = model.variant || `${holeNames[model.hole]} (${model.hole})`;
+
+        button.setAttribute(
+          'aria-label',
+          `${modelTitle(model)}, ${model.variant || 'Standardansicht'}`
+        );
+
+        button.setAttribute('aria-controls', 'main-viewer');
+        button.addEventListener('click', () => selectModel(index));
+
+        item.append(button);
+        list.append(item);
+        menuButtons[index] = button;
+
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${holeNames[model.hole]}${model.variant ? ` – ${model.variant}` : ''}`;
+        optionGroup.append(option);
+      });
+
+      section.append(heading, list);
+      navigation.append(section);
+      modelSelect.append(optionGroup);
+    }
+
+    function updateRotation() {
+      // Boolean-Attribut entfernen statt auto-rotate="false" zu setzen.
+      // Attribute funktionieren auch, bevor das Custom Element geladen wurde.
+      viewer.toggleAttribute('auto-rotate', rotationEnabled);
+      rotationButton.setAttribute('aria-pressed', String(rotationEnabled));
+
+      text(
+        'rotation-text',
+        rotationEnabled ? 'Rotation pausieren' : 'Rotation fortsetzen'
+      );
+
+      text(
+        'rotation-status',
+        rotationEnabled
+          ? 'Automatische Rotation aktiv'
+          : 'Automatische Rotation pausiert'
+      );
+
+      document.getElementById('rotation-icon-path').setAttribute(
+        'd',
+        rotationEnabled
+          ? 'M3 2h4v12H3zm6 0h4v12H9z'
+          : 'M4 2l10 6-10 6z'
+      );
+    }
+
+    function showLoadStatus(message, error = false) {
+      loadStatus.hidden = false;
+      loadStatus.classList.toggle('error', error);
+      loadStatus.textContent = message;
+    }
+
+    function selectModel(index) {
+      if (!Number.isInteger(index) || !models[index]) return;
+
+      activeIndex = index;
+
+      const model = models[index];
+      const lattice = lattices[model.lattice];
+      const hole = lattice.holes[model.hole];
+
+      menuButtons.forEach((button, buttonIndex) => {
+        button.classList.toggle('active', buttonIndex === index);
+
+        if (buttonIndex === index) {
+          button.setAttribute('aria-current', 'true');
+        } else {
+          button.removeAttribute('aria-current');
+        }
+      });
+
+      modelSelect.value = String(index);
+
+      text('lattice-name', lattice.name);
+      text('model-title', modelTitle(model));
+      text(
+        'model-subtitle',
+        model.variant ? `Ansicht: ${model.variant}` : 'Standardansicht'
+      );
+
+      text('info-title', `Informationen zur ${holeNames[model.hole]}`);
+      text('cell-label', lattice.cell);
+      text('radius-value', hole.radius);
+      text('radius-formula', `${hole.formula} ≈ ${hole.radius}`);
+      text('holes-value', hole.count);
+
+      text(
+        'holes-detail',
+        model.lattice === 'hdp'
+          ? 'pro primitiver Zelle'
+          : 'pro kubischer Zelle'
+      );
+
+      text('coordination-value', hole.surrounding);
+      text('coordination-detail', hole.shape);
+      text('atoms-value', lattice.atoms);
+
+      text(
+        'atoms-detail',
+        model.lattice === 'hdp'
+          ? '6 im großen Hexagonalprisma'
+          : 'anteilig gezählt'
+      );
+
+      text(
+        'cell-note',
+        model.lattice === 'hdp'
+          ? `hdp-Zählweise: ${hole.count} ${model.hole} pro primitiver Zelle (2 Atome). Im großen Hexagonalprisma (6 Atome) sind es ${hole.count * 3} ${model.hole}.`
+          : 'Die Zahlen gelten für die konventionelle kubische Elementarzelle. Lücken und Atome am Rand werden nur anteilig gezählt.'
+      );
+
+      text(
+        'geometry-note',
+        hole.note || 'In der idealen dichtesten Packung ist die Oktaederlücke größer als die Tetraederlücke.'
+      );
+
+      text('count-explanation', hole.countText);
+      text('packing-value', lattice.packing);
+      text('lattice-coordination', lattice.coordination);
+      text('lattice-geometry', lattice.geometry);
+
+      viewer.setAttribute(
+        'alt',
+        `${modelTitle(model)}, ${model.variant || 'Standardansicht'}`
+      );
+
+      if (viewer.getAttribute('src') !== model.file) {
+        if (!viewerFailed) {
+          showLoadStatus('3D-Modell wird geladen …');
+        }
+
+        viewer.setAttribute('src', model.file);
+      }
+
+      // Die Rotation wird beim Modellwechsel bewusst nicht zurückgesetzt.
+    }
+
+    rotationButton.addEventListener('click', () => {
+      rotationEnabled = !rotationEnabled;
+      updateRotation();
+    });
+
+    modelSelect.addEventListener('change', () => {
+      selectModel(Number(modelSelect.value));
+    });
+
+    viewer.addEventListener('load', () => {
+      loadStatus.hidden = true;
+    });
+
+    viewer.addEventListener('error', () => {
+      showLoadStatus(
+        `Das Modell „${models[activeIndex].file}“ konnte nicht geladen werden. Prüfe, ob die Datei im selben Ordner liegt und der Dateiname exakt übereinstimmt.`,
+        true
+      );
+    });
+
+    updateRotation();
+    selectModel(0);
+
+    // Die Oberfläche funktioniert auch dann, wenn das externe Viewer-Skript ausfällt.
+    const viewerScript = document.createElement('script');
+    viewerScript.type = 'module';
+    viewerScript.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+
+    viewerScript.addEventListener('error', () => {
+      viewerFailed = true;
+
+      showLoadStatus(
+        'Der 3D-Viewer konnte nicht geladen werden. Prüfe die Internetverbindung und lade die Seite neu.',
+        true
+      );
+    });
+
+    document.head.append(viewerScript);
+
+    customElements.whenDefined('model-viewer').then(() => {
+      viewerAvailable = true;
+    });
+
+    window.setTimeout(() => {
+      if (!viewerAvailable && !viewerFailed) {
+        showLoadStatus(
+          'Das Laden des 3D-Viewers dauert länger. Prüfe die Internetverbindung oder lade die Seite neu.'
+        );
+      }
+    }, 15000);
+  </script>
 </body>
 </html>
